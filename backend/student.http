@@ -1,3 +1,0 @@
-
-### GET - Fetch all students
-GET http://localhost:5000/students
