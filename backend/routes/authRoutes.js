@@ -2,7 +2,7 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
-const { protect } = require("../middleware/authMiddleware");
+const { protect, allowRoles } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -68,6 +68,16 @@ router.post("/login", async (req, res) => {
             token: createToken(user._id),
             user: { id: user._id, name: user.name, email: user.email, role: user.role }
         });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+});
+
+// ADMIN only: list all users (passwords excluded).
+router.get("/users", protect, allowRoles("ADMIN"), async (req, res) => {
+    try {
+        const users = await User.find().select("-password").sort({ createdAt: -1 });
+        return res.json(users);
     } catch (error) {
         return res.status(500).json({ message: error.message });
     }
