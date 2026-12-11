@@ -5,31 +5,64 @@ const cors = require("cors");
 const connectDB = require("./db");
 const authRoutes = require("./routes/authRoutes");
 const articleRoutes = require("./routes/articleRoutes");
+const categoryRoutes = require("./routes/categoryRoutes");
+const publicArticleRoutes = require("./routes/publicArticleRoutes");
+const bookmarkRoutes = require("./routes/bookmarkRoutes");
+const readingHistoryRoutes = require("./routes/readingHistoryRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const userInterestRoutes = require("./routes/userInterestRoutes");
+const recommendationRoutes = require("./routes/recommendationRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
+const commentRoutes = require("./routes/commentRoutes");
 const Article = require("./models/Article");
+const Notification = require("./models/Notification");
+const User = require("./models/User");
+const { seedCategories } = require("./models/seedCategories");
 
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "5mb" }));
 
 app.get("/", (req, res) => {
-    res.json({ message: "Internal Knowledge Base API is running" });
+    res.json({ message: "The Article Spot API is running" });
 });
 
 app.use("/api/auth", authRoutes);
 app.use("/api/articles", articleRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api/published", publicArticleRoutes);
+app.use("/api/bookmarks", bookmarkRoutes);
+app.use("/api/history", readingHistoryRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/interests", userInterestRoutes);
+app.use("/api/recommendations", recommendationRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/comments", commentRoutes);
 
-// Public listing: only APPROVED articles can ever be returned.
-app.get("/api/published", async (req, res) => {
+async function publishScheduledArticles() {
     try {
-        const articles = await Article.find({ status: "APPROVED" })
-            .populate("author", "name")
-            .sort({ reviewedAt: -1 });
-        return res.json(articles);
+        const due = await Article.find({ status: "SCHEDULED", publishAt: { $lte: new Date() } }).select("_id author title slug");
+        if (!due.length) return;
+        await Article.updateMany(
+            { _id: { $in: due.map(article => article._id) } },
+            { $set: { status: "APPROVED", publishedAt: new Date() } }
+        );
+        const authors = await User.find({ _id: { $in: due.map(article => article.author) } })
+            .select("preferences.articleUpdates");
+        const optedIn = new Set(authors.filter(user => user.preferences?.articleUpdates !== false).map(user => String(user._id)));
+        const notifications = due.filter(article => optedIn.has(String(article.author))).map(article => ({
+            user: article.author,
+            type: "ARTICLE",
+            title: "Your scheduled article is published",
+            message: `"${article.title}" is now available in the article library.`,
+            link: `/articles/${article.slug || article._id}`
+        }));
+        if (notifications.length) await Notification.insertMany(notifications);
     } catch (error) {
-        return res.status(500).json({ message: error.message });
+        console.error("Could not publish scheduled articles:", error.message);
     }
-});
+}
 
 app.use((req, res) => {
     res.status(404).json({ message: "API endpoint not found" });
@@ -44,6 +77,10 @@ const startServer = async () => {
     }
 
     await connectDB();
+    await seedCategories();
+    await publishScheduledArticles();
+    const scheduleTimer = setInterval(publishScheduledArticles, 60_000);
+    scheduleTimer.unref();
     app.listen(PORT, () => {
         console.log(`Server running at http://localhost:${PORT}`);
     });

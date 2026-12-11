@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { articleApi, getErrorMessage } from "../api";
+import MarkdownContent from "../components/MarkdownContent";
 import StatusBadge from "../components/StatusBadge";
 
 export default function AdminDashboard() {
@@ -19,11 +20,11 @@ export default function AdminDashboard() {
     } catch (e) { setError(getErrorMessage(e)); }
   }
   return <div className="page">
-    <div className="heading"><div><span className="eyebrow">ADMIN WORKSPACE</span><h1>Article review</h1><p className="muted">Review contributor submissions before publication.</p></div><span className="role admin-role">ADMIN</span></div>
-    <section className="card"><div className="row"><div><h2>Pending articles</h2><p className="muted">Only approved articles become public.</p></div><button className="btn light small" onClick={load}>Refresh</button></div>
+    <div className="heading"><div><span className="eyebrow">EDITORIAL REVIEW</span><h1>Review desk</h1><p className="muted">Give each submission a careful read before it joins the library.</p></div><span className="role admin-role">ADMIN</span></div>
+    <section className="card"><div className="row"><div><h2>Waiting for review</h2><p className="muted">Only approved articles appear in the public library.</p></div><button className="btn light small" onClick={load}>Refresh</button></div>
       {error && <div className="error">{error}</div>}{message && <div className="success">{message}</div>}
       {articles.length === 0 ? <p className="empty">No pending articles to review.</p> : articles.map(a => <article className="review" key={a._id}>
-        <div className="row"><h3>{a.title}</h3><StatusBadge status={a.status} /></div><p className="muted">Submitted by {a.author?.name || a.authorName || "Contributor"}</p><p className="article-text">{a.content}</p>
+        <div className="row"><h3>{a.title}</h3><StatusBadge status={a.status} /></div><p className="muted">Submitted by {a.author?.name || a.authorName || "Contributor"}</p><MarkdownContent content={a.content} />
         <div className="actions"><button className="btn primary" onClick={() => review(a._id, "approve")}>Approve</button><button className="btn danger" onClick={() => review(a._id, "reject")}>Reject</button></div>
       </article>)}
     </section>
