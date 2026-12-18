@@ -81,7 +81,7 @@ const startServer = async () => {
     await publishScheduledArticles();
     const scheduleTimer = setInterval(publishScheduledArticles, 60_000);
     scheduleTimer.unref();
-    app.listen(PORT, () => {
+    app.listen(PORT, "0.0.0.0", () => {
         console.log(`Server running at http://localhost:${PORT}`);
     });
 };
